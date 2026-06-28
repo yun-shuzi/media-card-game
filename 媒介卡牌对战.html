@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>媒介卡牌对战</title>
+<style>
+:root{--bg:#0d1117;--cbg:#161b22;--bdr:#30363d;--gold:#d4a853;--blue:#58a6ff;--green:#3fb950;--red:#f85149;--purple:#bc8cff;--text:#c9d1d9;--dim:#8b949e}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);display:flex;justify-content:center;min-height:100vh;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#app{width:100%;max-width:420px;padding:10px;position:relative}
+.btn{display:inline-block;padding:10px 24px;border-radius:20px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+.btn:active{transform:scale(.95)}
+.btn-gold{background:linear-gradient(135deg,var(--gold),#c9952e);color:#0d1117}
+.btn-outline{background:transparent;color:var(--text);border:1px solid var(--bdr)}
+.btn-sm{padding:6px 16px;font-size:12px;border-radius:14px}
+
+.overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.9);z-index:200;justify-content:center;align-items:center;flex-direction:column;padding:16px}
+.overlay.show{display:flex}
+.ov-panel{background:var(--cbg);border:1px solid var(--gold);border-radius:16px;padding:18px;max-width:380px;width:100%;max-height:88vh;overflow-y:auto}
+
+.screen{display:none;flex-direction:column;align-items:center;min-height:95vh;justify-content:center}
+.screen.active{display:flex}
+#ts h1{font-size:26px;background:linear-gradient(135deg,var(--gold),#f0c060);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:4px}
+#ts .tagline{color:var(--dim);font-size:12px;margin-bottom:18px;text-align:center;line-height:1.6}
+#ts .btn-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+
+.gs{margin-bottom:14px}
+.gs h3{font-size:14px;color:var(--gold);margin-bottom:4px}
+.gs p,.gs li{font-size:12px;color:var(--dim);line-height:1.7}
+.gs ul{padding-left:16px}
+.gstats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.gstat{background:rgba(255,255,255,.03);border-radius:8px;padding:8px;font-size:11px}
+.gstat .gi{font-size:16px}
+.gstat .gn{font-weight:700;color:var(--text);margin:2px 0}
+.gstat .gd{color:var(--dim);font-size:10px}
+.gmech{background:rgba(212,168,83,.06);border-radius:8px;padding:10px;margin-top:6px;font-size:11px;color:var(--text);line-height:1.7}
+.gmech strong{color:var(--gold)}
+
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+.topbar .sb{text-align:center}
+.topbar .sn{font-size:28px;font-weight:800;line-height:1}
+.topbar .sl{font-size:10px;color:var(--dim)}
+.topbar .vsd{font-size:14px;color:var(--dim)}
+.topbar .ri{font-size:11px;color:var(--dim)}
+.atag{display:block;text-align:center;font-size:11px;padding:4px 10px;border-radius:10px;margin:4px auto 8px;width:fit-content;background:rgba(255,255,255,.03);border:1px solid var(--bdr)}
+.atag .ap{color:var(--gold);font-weight:700}
+
+.brow{display:flex;align-items:stretch;justify-content:center;gap:6px;margin:6px 0}
+.bslot{flex:1;max-width:140px;min-height:160px;display:flex;align-items:center;justify-content:center}
+.bctr{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:50px}
+
+.roulette{display:flex;gap:4px;justify-content:center;align-items:center;padding:6px 0;flex-wrap:wrap}
+.ritem{width:46px;height:46px;border-radius:10px;background:var(--cbg);border:2px solid var(--bdr);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;transition:all .1s;opacity:.4}
+.ritem .rii{font-size:17px}
+.ritem .rin{font-size:8px;color:var(--dim)}
+.ritem.active{opacity:1;border-color:var(--gold);background:rgba(212,168,83,.1);transform:scale(1.1);box-shadow:0 0 10px rgba(212,168,83,.35)}
+.ritem.hit{opacity:1;border-color:var(--green);background:rgba(63,185,80,.12);animation:popIn .3s ease}
+.rlabel{font-size:10px;color:var(--dim);text-align:center;margin-bottom:4px}
+
+@keyframes popIn{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes hp{0%,100%{box-shadow:0 0 6px rgba(63,185,80,.4)}50%{box-shadow:0 0 18px rgba(63,185,80,.8)}}
+
+.jbar{display:none;text-align:center;padding:8px 12px;border-radius:10px;margin:6px 0;font-size:13px;font-weight:700}
+.jbar.show{display:block}
+.jbar.win{background:rgba(63,185,80,.1);color:var(--green);border:1px solid rgba(63,185,80,.2)}
+.jbar.lose{background:rgba(248,81,73,.1);color:var(--red);border:1px solid rgba(248,81,73,.2)}
+
+.hand-area{margin-top:6px}
+.hhint{font-size:11px;color:var(--dim);margin-bottom:4px;text-align:center}
+.hcards{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+
+.card{background:var(--cbg);border:2px solid var(--bdr);border-radius:10px;padding:8px;width:112px;min-height:155px;transition:all .12s}
+.card.tappable{cursor:pointer}
+.card.tappable:active{transform:scale(.94)}
+.card.used{opacity:.35;pointer-events:none}
+.card.winner{border-color:var(--green);animation:hp .8s ease}
+.card.loser{border-color:var(--red)}
+.card .ce{font-size:30px;text-align:center;line-height:1;margin-bottom:2px}
+.card .cn{font-size:12px;font-weight:700;text-align:center;margin-bottom:4px}
+.card .cs{display:flex;align-items:center;margin-bottom:1px;font-size:9px;gap:3px}
+.card .cs .csi{width:14px;text-align:center;flex-shrink:0}
+.card .cs .csn{width:22px;flex-shrink:0;color:var(--dim)}
+.card .cs .csb{flex:1;height:3px;background:var(--bdr);border-radius:2px}
+.card .cs .csf{height:100%;border-radius:2px;transition:width .3s}
+.card .cs .csv{width:16px;text-align:right;font-weight:700}
+.cs0 .csf{background:var(--blue)}.cs1 .csf{background:var(--green)}.cs2 .csf{background:var(--purple)}.cs3 .csf{background:var(--gold)}
+.card .csk{font-size:8px;color:var(--gold);text-align:center;margin-top:3px;padding:2px 4px;background:rgba(212,168,83,.06);border-radius:4px;line-height:1.3}
+.card.big{width:130px;padding:10px}
+.card.big .ce{font-size:36px}
+.card.big .cn{font-size:13px}
+.card.fd{display:flex;align-items:center;justify-content:center}
+.card.fd .fbi{font-size:26px;opacity:.3}
+
+.rpanel{text-align:center}
+.rpanel .rt{font-size:15px;font-weight:800;margin-bottom:10px}
+.rpanel .rj{font-size:12px;color:var(--text);margin-bottom:6px}
+.rpanel .rj span{color:var(--gold);font-weight:700}
+.rpanel .rc{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0}
+.rpanel .rc .rcc{text-align:center;min-width:60px}
+.rpanel .rc .rce{font-size:26px}
+.rpanel .rc .rcn{font-size:10px;color:var(--dim)}
+.rpanel .rc .rcv{font-size:20px;font-weight:900}
+.rpanel .rc .rcvs{font-size:16px;font-weight:900;color:var(--dim)}
+.rpanel .rsk{font-size:10px;color:var(--text);margin:4px 0;padding:4px 8px;background:rgba(212,168,83,.06);border-radius:6px;display:inline-block}
+.rpanel .rw{font-size:16px;font-weight:800;margin:8px 0}
+.rpanel .rkn{font-size:11px;color:var(--dim);line-height:1.6;margin:8px 0;padding:10px;background:rgba(255,255,255,.02);border-radius:8px;text-align:left;border-left:2px solid var(--gold)}
+.rpanel .rkn::before{content:'💡 '}
+
+.et{font-size:22px;font-weight:800;margin-bottom:4px}
+.es{font-size:38px;font-weight:900;margin:6px 0}
+.eb{font-size:13px;color:var(--gold);padding:4px 12px;border-radius:10px;background:rgba(212,168,83,.08);display:inline-block;margin-bottom:10px}
+.eq{font-size:11px;color:var(--dim);line-height:1.7;margin-bottom:12px}
+.ebr{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+
+.hbtn{position:fixed;top:12px;right:12px;z-index:50;width:30px;height:30px;border-radius:50%;background:var(--cbg);border:1px solid var(--bdr);color:var(--dim);font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+
+@media(max-width:360px){
+  .card{width:100px;padding:6px}.card.big{width:115px;padding:8px}
+  .card .ce{font-size:24px}.card .cn{font-size:10px}
+  .ritem{width:38px;height:38px}.ritem .rii{font-size:14px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<div id="ts" class="screen active">
+  <h1>媒介卡牌对战</h1>
+  <p class="tagline">基于伊尼斯时空偏向论 & 麦克卢汉冷热媒介论<br>三局两胜 · 扫码即玩 · 边打边学</p>
+  <div class="btn-row">
+    <button class="btn btn-outline btn-sm" onclick="sg()">📖 怎么玩</button>
+    <button class="btn btn-gold" onclick="st()">⚔️ 开始对战</button>
+  </div>
+</div>
+
+<div id="go" class="overlay"><div class="ov-panel">
+  <h2 style="font-size:18px;color:var(--gold);margin-bottom:10px;text-align:center">📖 游戏规则</h2>
+  <div class="gs"><h3>🎯 怎么赢</h3><p>三局两胜。每回合你和对手各出一张牌，裁判抽一项属性对决，属性值高者赢下这一回合。先赢两回合的人获胜。</p></div>
+  <div class="gs"><h3>📊 四个数字是什么意思？</h3>
+    <div class="gstats">
+      <div class="gstat"><span class="gi">🚀</span><div class="gn">传播力</div><div class="gd">信息传多远多快<br>（伊尼斯空间偏向）</div></div>
+      <div class="gstat"><span class="gi">🏛️</span><div class="gn">持久力</div><div class="gd">信息保存多久<br>（伊尼斯时间偏向）</div></div>
+      <div class="gstat"><span class="gi">🔍</span><div class="gn">清晰度</div><div class="gd">信息密度/感官分辨率<br>（麦克卢汉热媒介）</div></div>
+      <div class="gstat"><span class="gi">🎮</span><div class="gn">参与度</div><div class="gd">受众要填补多少空白<br>（麦克卢汉冷媒介）</div></div>
+    </div>
+  </div>
+  <div class="gs"><h3>⚙️ 裁决机制——场地怎么影响输赢？</h3>
+    <div class="gmech">
+      <p><strong>场地决定概率，不是决定结果。</strong></p>
+      <p style="margin-top:4px">📍 <strong>时间偏向场</strong> → 🏛️持久力 <strong style="color:var(--green)">70%</strong> 概率抽中</p>
+      <p>📍 <strong>空间偏向场</strong> → 🚀传播力 <strong style="color:var(--blue)">70%</strong> 概率抽中</p>
+      <p>📍 <strong>热媒介场</strong> → 🔍清晰度 <strong style="color:var(--purple)">70%</strong> 概率抽中</p>
+      <p>📍 <strong>冷媒介场</strong> → 🎮参与度 <strong style="color:var(--gold)">70%</strong> 概率抽中</p>
+      <p style="margin-top:6px"><strong>策略：</strong>在时间偏向场，你应该出持久力最高的牌——但记住，有30%概率裁判会抽到别的属性。这就是伊尼斯的洞见：<strong>媒介的强弱取决于环境，不是绝对的。</strong></p>
+      <p style="margin-top:4px">出牌后你会看到一个转盘动画——亲眼看着裁判的指针转到某个属性上。</p>
+    </div>
+  </div>
+  <div class="gs"><h3>⚡ 技能</h3><p>每张卡有一个专属技能——全部翻译自对应理论家的核心概念。翻牌后自动发动，临时改变属性值。</p></div>
+  <div class="gs"><h3>💡 每回合学一条知识</h3><p>结算时弹出知识卡片——解释刚才获胜卡牌背后的媒介理论。</p></div>
+  <button class="btn btn-gold btn-sm" style="display:block;margin:10px auto 0" onclick="hg()">知道了，开始玩</button>
+</div></div>
+
+<div id="gs" class="screen">
+  <div class="topbar">
+    <div class="sb"><div class="sn" id="sp">0</div><div class="sl">你</div></div>
+    <div style="text-align:center"><div class="ri" id="rinfo">第 1 回合</div><div class="vsd">VS</div></div>
+    <div class="sb"><div class="sn" id="se">0</div><div class="sl">对手</div></div>
+  </div>
+  <span class="atag" id="atag"></span>
+  <div class="brow">
+    <div class="bslot" id="ps"><div class="card fd"><span class="fbi">❓</span></div></div>
+    <div class="bctr"></div>
+    <div class="bslot" id="es"><div class="card fd"><span class="fbi">❓</span></div></div>
+  </div>
+  <div class="rlabel" id="rl" style="display:none">⚡ 裁判抽签中...</div>
+  <div class="roulette" id="rou" style="display:none">
+    <div class="ritem" data-a="0"><span class="rii">🚀</span><span class="rin">传播力</span></div>
+    <div class="ritem" data-a="1"><span class="rii">🏛️</span><span class="rin">持久力</span></div>
+    <div class="ritem" data-a="2"><span class="rii">🔍</span><span class="rin">清晰度</span></div>
+    <div class="ritem" data-a="3"><span class="rii">🎮</span><span class="rin">参与度</span></div>
+  </div>
+  <div class="jbar" id="jb"></div>
+  <div class="hand-area">
+    <div class="hhint" id="hh">👆 从手牌中选择一张出战</div>
+    <div class="hcards" id="hc"></div>
+  </div>
+</div>
+
+<div id="ro" class="overlay"><div class="ov-panel rpanel" id="rp"></div></div>
+<div id="eo" class="overlay"><div class="ov-panel" style="text-align:center" id="ep"></div></div>
+<button class="hbtn" id="hb" onclick="sqh()" style="display:none">?</button>
+</div>
+
+<script>
+const CD=[
+  {id:'石碑',em:'🪨',v:[2,10,4,2],sk:'时间铭刻',sd:'持久力+3',yr:1951},
+  {id:'莎草纸',em:'📜',v:[9,2,5,3],sk:'帝国急递',sd:'传播力+3',yr:1951},
+  {id:'摄影底片',em:'🎞️',v:[6,7,9,2],sk:'灵韵消除',sd:'对手持久力-2',yr:1936},
+  {id:'征兵海报',em:'📰',v:[7,3,7,4],sk:'全民动员',sd:'参与度+2',yr:1948},
+  {id:'电视机',em:'📺',v:[8,4,6,8],sk:'地球村',sd:'双方传播力拉平',yr:1964},
+  {id:'新闻画面',em:'🎬',v:[7,3,8,5],sk:'对抗解码',sd:'对手清晰度-2',yr:1980},
+  {id:'迪士尼城堡',em:'🏰',v:[8,6,10,3],sk:'超真实',sd:'清晰度+4(下回合-2)',yr:1981},
+  {id:'TikTok流',em:'📱',v:[10,1,7,7],sk:'算法定制',sd:'对手全属性-1',yr:2018},
+  {id:'服务器机架',em:'🖥️',v:[6,8,5,2],sk:'行为提取',sd:'偷对手1传播力',yr:2019},
+  {id:'AI智能体',em:'🤖',v:[9,5,9,10],sk:'人机合一',sd:'参与度=清晰度(取高)',yr:2024},
+];
+const KL={
+  '石碑':'伊尼斯认为，石碑是"时间偏向"媒介的终极象征——它承载的文字可以穿越五千年，但无法移动半步。文明选择了石碑，就选择了永恒，代价是疆域。',
+  '莎草纸':'伊尼斯发现，莎草纸轻如鸿毛，可以在帝国大道上飞驰。罗马靠它征服了地图——但也因此无法在时间中传承政权。空间偏向的媒介给你疆域，拿走记忆。',
+  '摄影底片':'本雅明在1936年指出：一张底片可以冲洗无限张照片，每一张都是"真的"。当"原作"的概念被杀死，艺术的"灵韵"消散了——但普通人第一次买得起蒙娜丽莎。',
+  '征兵海报':'拉斯韦尔是传播学奠基人，他眼中的媒介就是一根"管道"。海报的纸张一文不值——上面印的"I WANT YOU"才值钱。他关心的只有一件事：看了这个，你去不去当兵？',
+  '电视机':'麦克卢汉说"媒介即讯息"——不是电视播了什么，而是"电视"这个形式本身改变了客厅布局、政治语法（肯尼迪靠电视辩论赢了尼克松）、战争经验。',
+  '新闻画面':'霍尔提出"编码/解码"理论：同一条罢工新闻，你可以点头接受、保留意见、或者冲去评论区骂"你才瘫痪"。媒介不是单向灌输——意义是在你和它之间争夺的。',
+  '迪士尼城堡':'鲍德里亚说：迪士尼假装自己是假的，好让你相信洛杉矶是真的。实际上整个美国都迪士尼化了。他管这叫"超真实"——比真实更真实，但跟真实毫无关系。',
+  'TikTok流':'范·迪克在《平台社会》中指出：平台不是中性的App——平台是建筑师。你的For You流跟全世界任何人都不一样。它在悄悄重写你看什么、在乎什么、成为什么。',
+  '服务器机架':'祖博夫发明了"行为剩余"这个词：你不是在免费刷抖音。你是在用自己的行为数据交租——情绪波动、注意力转移、凌晨的搜索记录。你不是用户，你是原材料。',
+  'AI智能体':'孙玮在2024年提出"破域"理论：两千年的哲学讲"我—媒介—世界"三分。AI炸掉了中间的桥。你用ChatGPT写东西——哪部分是你的思考，哪部分是AI的生成？边界正在消失。',
+};
+const AN=['传播力','持久力','清晰度','参与度'];
+const AI=['🚀','🏛️','🔍','🎮'];
+const AR=[
+  {n:'时间偏向场',d:'持久力70%概率裁决',w:[0.1,0.7,0.1,0.1]},
+  {n:'空间偏向场',d:'传播力70%概率裁决',w:[0.7,0.1,0.1,0.1]},
+  {n:'热媒介场',d:'清晰度70%概率裁决',w:[0.1,0.1,0.7,0.1]},
+  {n:'冷媒介场',d:'参与度70%概率裁决',w:[0.1,0.1,0.1,0.7]},
+];
+let S={};
+function sh(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
+function rp(a){return a[Math.floor(Math.random()*a.length)]}
+function wp(it,ws){const t=ws.reduce((a,b)=>a+b,0);let r=Math.random()*t,a=0;for(let i=0;i<it.length;i++){a+=ws[i];if(r<=a)return it[i]}return it[it.length-1]}
+
+function mk(c,op){
+  const el=document.createElement('div');
+  el.className='card'+(op.b?' big':'')+(op.t?' tappable':'')+(op.u?' used':'');
+  if(op.fd){el.classList.add('fd');el.innerHTML='<span class="fbi">❓</span>';return el}
+  el.innerHTML=`<div class="ce">${c.em}</div><div class="cn">${c.id}</div>${c.v.map((v,i)=>`<div class="cs cs${i}"><span class="csi">${AI[i]}</span><span class="csn">${AN[i][0]}</span><div class="csb"><div class="csf" style="width:${v*10}%"></div></div><span class="csv">${v}</span></div>`).join('')}<div class="csk">⚡${c.sk}:${c.sd}</div>`;
+  return el;
+}
+
+function ui(){
+  document.getElementById('sp').textContent=S.pW;document.getElementById('sp').style.color=S.pW>S.eW?'var(--green)':(S.pW<S.eW?'var(--red)':'var(--text)');
+  document.getElementById('se').textContent=S.eW;document.getElementById('se').style.color=S.eW>S.pW?'var(--green)':(S.eW<S.pW?'var(--red)':'var(--text)');
+  document.getElementById('rinfo').textContent=`第 ${S.r} 回合`;
+  document.getElementById('atag').textContent=`📍 ${S.ar.n} · ${S.ar.d}`;
+  document.getElementById('jb').classList.remove('show','win','lose');
+  document.getElementById('rou').style.display='none';
+  document.getElementById('rl').style.display='none';
+
+  document.getElementById('ps').innerHTML='';document.getElementById('es').innerHTML='';
+  document.getElementById('ps').appendChild(S.pC?mk(S.pC,{b:1}):mk({},{fd:1}));
+  document.getElementById('es').appendChild(S.eC?mk(S.eC,{b:1}):mk({},{fd:1}));
+
+  const hc=document.getElementById('hc'),hh=document.getElementById('hh');
+  hc.innerHTML='';
+  if(S.ov||S.pW>=2||S.eW>=2){hh.textContent='';return}
+  hh.textContent=S.pC?'裁判抽签中...':(S.pH.length?'👆 从手牌中选择一张出战':'手牌已空');
+  S.pH.forEach((c,i)=>{
+    const el=mk(c,{t:!S.pC&&!S.ov,u:!!S.pC});
+    if(!S.pC&&!S.ov)el.addEventListener('click',()=>pl(i));
+    hc.appendChild(el);
+  });
+  document.getElementById('hb').style.display=document.getElementById('gs').classList.contains('active')?'flex':'none';
+}
+
+function rv(pC,eC,pDb){
+  const p={...pC},e={...eC},lg=[];
+  if(pDb){p.v[2]=Math.max(1,p.v[2]+pDb);lg.push(`[遗毒]超真实惩罚：清晰度${pDb}`)}
+  const ap=(card,opp,orig,sd)=>{
+    switch(orig.sk){
+      case'时间铭刻':card.v[1]+=3;lg.push(`${sd}时间铭刻→持久力+3`);break;
+      case'帝国急递':card.v[0]+=3;lg.push(`${sd}帝国急递→传播力+3`);break;
+      case'灵韵消除':opp.v[1]=Math.max(1,opp.v[1]-2);lg.push(`${sd}灵韵消除→对手持久力-2`);break;
+      case'全民动员':card.v[3]+=2;lg.push(`${sd}全民动员→参与度+2`);break;
+      case'地球村':{const a=Math.floor((card.v[0]+opp.v[0])/2);card.v[0]=a;opp.v[0]=a;lg.push(`${sd}地球村→双方传播力拉平为${a}`);break}
+      case'对抗解码':opp.v[2]=Math.max(1,opp.v[2]-2);lg.push(`${sd}对抗解码→对手清晰度-2`);break;
+      case'超真实':card.v[2]+=4;lg.push(`${sd}超真实→清晰度+4`);break;
+      case'算法定制':opp.v[0]=Math.max(1,opp.v[0]-1);opp.v[1]=Math.max(1,opp.v[1]-1);opp.v[2]=Math.max(1,opp.v[2]-1);opp.v[3]=Math.max(1,opp.v[3]-1);lg.push(`${sd}算法定制→对手全属性-1`);break;
+      case'行为提取':opp.v[0]=Math.max(1,opp.v[0]-1);card.v[0]+=1;lg.push(`${sd}行为提取→偷对手1传播力`);break;
+      case'人机合一':card.v[3]=Math.max(card.v[3],card.v[2]);lg.push(`${sd}人机合一→参与度取清晰度高值`);break;
+    }
+  };
+  // Make copies for mutation
+  const pc={...pC,v:[...pC.v]},ec={...eC,v:[...eC.v]};
+  if(pDb)pc.v[2]=Math.max(1,pc.v[2]+pDb);
+  ap(pc,ec,pC,'⚔️你');ap(ec,pc,eC,'🤖对手');
+  return{pc,ec,lg,nDb:pC.sk==='超真实'?-2:0};
+}
+
+function pl(idx){
+  if(S.pC||S.ov)return;
+  S.pC=S.pH[idx];S.pH.splice(idx,1);ui();
+  setTimeout(()=>{
+    // AI：70%概率针对场地出最优牌，30%概率随机
+    if(Math.random()<0.7){
+      const bw=S.ar.w.indexOf(Math.max(...S.ar.w));
+      const sc=S.eH.map((c,i)=>({i,c,s:c.v[bw]}));
+      sc.sort((a,b)=>b.s-a.s);
+      S.eC=sc[0].c;S.eH.splice(sc[0].i,1);
+    }else{
+      const ri=Math.floor(Math.random()*S.eH.length);
+      S.eC=S.eH[ri];S.eH.splice(ri,1);
+    }
+    ui();
+    const{pc,ec,lg,nDb}=rv(S.pC,S.eC,S.pDb);
+    S.pDb=nDb;
+    const ai=wp([0,1,2,3],S.ar.w);
+    let pv=pc.v[ai],ev=ec.v[ai],w=null;
+    if(pv>ev)w='p';else if(ev>pv)w='e';else{if(pc.v[2]>ec.v[2])w='p';else if(ec.v[2]>pc.v[2])w='e';else w=Math.random()<.5?'p':'e'}
+    spin(ai,()=>{sr({ai,an:AN[ai],pv,ev,w},pc,ec,lg)});
+  },500);
+}
+
+function spin(tgt,cb){
+  const rou=document.getElementById('rou'),rl=document.getElementById('rl');
+  const its=rou.querySelectorAll('.ritem');
+  rou.style.display='flex';rl.style.display='block';rl.textContent='⚡ 裁判抽签中...';
+  its.forEach(it=>{it.classList.remove('active','hit');it.style.borderColor='var(--bdr)';it.style.boxShadow='none'});
+  let cnt=0,total=12+tgt,cur=0;
+  const s=()=>{
+    its.forEach(it=>it.classList.remove('active'));
+    its[cur].classList.add('active');
+    cnt++;
+    if(cnt>=total){
+      its.forEach(it=>it.classList.remove('active','hit'));
+      its[tgt].classList.add('hit');
+      its[tgt].style.borderColor='var(--green)';
+      rl.textContent=`🎯 裁判抽中了【${AI[tgt]} ${AN[tgt]}】！`;
+      // 同时显示裁决条
+      document.getElementById('jb').textContent=`${AI[tgt]} ${AN[tgt]}对决 → ${cb?'.':'.'}`;
+      setTimeout(cb,600);
+    }else{
+      cur=(cur+1)%4;
+      const d=cnt<8?80:(cnt<total-2?150:280);
+      setTimeout(s,d);
+    }
+  };
+  s();
+}
+
+function sr(r,pc,ec,lg){
+  const w=r.w==='p';
+  const wCard=w?S.pC:S.eC;
+  const jb=document.getElementById('jb');
+  jb.textContent=`${AI[r.ai]} ${r.an}对决：${r.pv} vs ${r.ev} → ${w?'你赢了！':'对手赢了'}`;
+  setTimeout(()=>{
+    jb.className='jbar show '+(w?'win':'lose');
+    const pp=document.getElementById('ps').querySelector('.card');
+    const ep=document.getElementById('es').querySelector('.card');
+    if(w){pp.classList.add('winner');ep.classList.add('loser')}else{ep.classList.add('winner');pp.classList.add('loser')}
+  },100);
+
+  document.getElementById('rp').innerHTML=`
+    <div class="rt" style="color:${w?'var(--green)':'var(--red)'}">${w?'🏆 你赢了这一回合！':'💔 对手赢了这一回合'}</div>
+    <div class="rj">裁判抽中了 <span>${AI[r.ai]} ${r.an}</span></div>
+    <div class="rc">
+      <div class="rcc"><div class="rce">${pc.em}</div><div class="rcn">${pc.id}</div><div class="rcv" style="color:${r.w==='p'?'var(--green)':'var(--red)'}">${r.pv}</div></div>
+      <div class="rcvs" style="color:${r.w==='p'?'var(--green)':'var(--red)'}">></div>
+      <div class="rcc"><div class="rce">${ec.em}</div><div class="rcn">${ec.id}</div><div class="rcv" style="color:${r.w==='e'?'var(--green)':'var(--red)'}">${r.ev}</div></div>
+    </div>
+    <div class="rsk">${lg.join(' · ')}</div>
+    <div class="rw" style="color:${w?'var(--green)':'var(--red)'}">${w?'🏆 你赢了这一回合！':'💔 对手赢了这一回合'}</div>
+    <div class="rkn">${KL[wCard.id]}</div>
+    <button class="btn btn-gold btn-sm" onclick="nr(${w})">继续 →</button>`;
+  document.getElementById('ro').classList.add('show');
+}
+
+function nr(win){
+  document.getElementById('ro').classList.remove('show');
+  if(win)S.pW++;else S.eW++;
+  if(S.pW>=2||S.eW>=2||S.pH.length===0){S.ov=true;ui();setTimeout(eg,400)}
+  else{S.r++;S.pC=null;S.eC=null;ui()}
+}
+
+function eg(){
+  const pw=S.pW,ew=S.eW,win=pw>ew;
+  let b,q;
+  if(win&&pw===2&&ew===0){b='麦克卢汉再世';q='「媒介即讯息。你看穿了形式的本质。」'}
+  else if(win){b='伊尼斯门徒';q='「你懂得媒介的偏向——时间与空间的博弈。」'}
+  else if(!win&&ew===2&&pw===0){b='本雅明的忧郁';q='「灵韵消失了。但没关系，再来一局。」'}
+  else{b='霍尔信徒';q='「你进行了对抗性解码——虽败犹荣。」'}
+  document.getElementById('ep').innerHTML=`
+    <div class="et" style="color:${win?'var(--green)':'var(--red)'}">${win?'🎉 胜利！':'💔 败北'}</div>
+    <div class="es">${pw} : ${ew}</div>
+    <div class="eb">${b}</div>
+    <div class="eq">${q}<br><br>📚 本局学到：媒介的强弱不是绝对的——它取决于当时的"裁决环境"。伊尼斯说传播有偏向，麦克卢汉说媒介即讯息，孙玮说人机正在合一。每一种定义都还在你身边活着。</div>
+    <div class="ebr">
+      <button class="btn btn-gold btn-sm" onclick="rst()">🔄 再来一局</button>
+      <button class="btn btn-outline btn-sm" onclick="shr()">📋 复制战绩</button>
+    </div>`;
+  document.getElementById('eo').classList.add('show');
+}
+
+function rst(){document.getElementById('eo').classList.remove('show');st()}
+function shr(){
+  const t=`🎴 媒介卡牌对战 ${S.pW>S.eW?'🎉胜':'💔负'} ${S.pW}:${S.eW}\n扫码来战，边打边学传播学 →`;
+  navigator.clipboard?.writeText(t).then(()=>alert('战绩已复制！')).catch(()=>prompt('手动复制:',t));
+}
+
+function st(){
+  S.ar=rp(AR);
+  const d=sh([...CD]);
+  S.pH=d.slice(0,3);S.eH=d.slice(3,6);
+  S.pW=0;S.eW=0;S.r=1;S.pC=null;S.eC=null;S.pDb=0;S.ov=false;
+  document.getElementById('ts').classList.remove('active');
+  document.getElementById('gs').classList.add('active');
+  document.getElementById('eo').classList.remove('show');
+  document.getElementById('ro').classList.remove('show');
+  ui();
+}
+
+function sg(){document.getElementById('go').classList.add('show')}
+function hg(){document.getElementById('go').classList.remove('show');st()}
+function sqh(){sg()}
+</script>
+</body>
+</html>
